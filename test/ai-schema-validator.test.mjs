@@ -195,7 +195,7 @@ test('recognition completeness preserves semantic review and unknown behavior', 
 });
 
 test('recognition schema version is bumped for required records.sleep contract', () => {
-  assert.equal(RECOGNITION_SCHEMA_VERSION, 'v4');
+  assert.equal(RECOGNITION_SCHEMA_VERSION, 'v5');
   assert.ok(buildRecognitionSchema().properties.records.required.includes('sleep'));
 });
 
@@ -456,6 +456,8 @@ test('parseAiJsonContent returns a valid recognition payload unchanged', () => {
         sleepType: 'night',
         bedtime: null,
         wakeTime: null,
+        bedtimeDate: null,
+        wakeDate: null,
         nightSleepMinutes: null,
         totalSleepMinutes: null,
         napMinutes: null,

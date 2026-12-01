@@ -287,7 +287,9 @@ function normalizeRecognitionSleep(sleep) {
   const nullableFields = [
     'sleepType',
     'bedtime',
+    'bedtimeDate',
     'wakeTime',
+    'wakeDate',
     'nightSleepMinutes',
     'totalSleepMinutes',
     'napMinutes',

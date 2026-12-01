@@ -146,9 +146,14 @@ export function resolveDetectedDate(detectedDates) {
 export function resolveSleepArchiveDate(sleep, detectedDate, message, options = {}) {
   const messageYear = dateFromUnix(message?.dateUnix).year;
 
-  const bedtimeDate = extractSleepTimeDate(sleep?.bedtime, messageYear);
-  if (bedtimeDate) {
-    return bedtimeDate;
+  const explicitBedtimeDate = normalizeDetectedDateValue(sleep?.bedtimeDate, messageYear);
+  if (explicitBedtimeDate) {
+    return explicitBedtimeDate;
+  }
+
+  const bedtimeTextDate = extractSleepTimeDate(sleep?.bedtime, messageYear);
+  if (bedtimeTextDate) {
+    return bedtimeTextDate;
   }
 
   const evidenceSleepStartDate = extractSleepStartDateFromEvidence(options.dateEvidence, messageYear);
@@ -156,9 +161,14 @@ export function resolveSleepArchiveDate(sleep, detectedDate, message, options = 
     return evidenceSleepStartDate;
   }
 
-  const wakeDate = extractSleepTimeDate(sleep?.wakeTime, messageYear);
-  if (wakeDate) {
-    return shiftDateByDays(wakeDate, -1);
+  const explicitWakeDate = normalizeDetectedDateValue(sleep?.wakeDate, messageYear);
+  if (explicitWakeDate) {
+    return shiftDateByDays(explicitWakeDate, -1);
+  }
+
+  const wakeTextDate = extractSleepTimeDate(sleep?.wakeTime, messageYear);
+  if (wakeTextDate) {
+    return shiftDateByDays(wakeTextDate, -1);
   }
 
   if (detectedDate && dateEvidenceUsesSleepStartDate(options.dateEvidence)) {
