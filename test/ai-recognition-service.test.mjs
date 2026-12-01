@@ -701,6 +701,8 @@ test('recognizeTelegramImageMessage normalizes incomplete Huawei sleep payloads 
                       records: {
                         sleep: {
                           bedtime: '6/3 23:26',
+                          bedtimeDate: null,
+                          wakeDate: null,
                           totalSleepMinutes: 411,
                           deepSleepMinutes: 145,
                           lightSleepMinutes: 195,

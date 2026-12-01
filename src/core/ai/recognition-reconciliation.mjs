@@ -49,7 +49,9 @@ const DAILY_WORKOUT_SUMMARY_FIELDS = [
 const SLEEP_FIELDS = [
   'sleepType',
   'bedtime',
+  'bedtimeDate',
   'wakeTime',
+  'wakeDate',
   'nightSleepMinutes',
   'totalSleepMinutes',
   'napMinutes',

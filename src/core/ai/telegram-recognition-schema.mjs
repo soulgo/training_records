@@ -1,5 +1,5 @@
 export const RECOGNITION_SCHEMA_NAME = 'telegram_training_image';
-export const RECOGNITION_SCHEMA_VERSION = 'v4';
+export const RECOGNITION_SCHEMA_VERSION = 'v5';
 
 export function buildRecognitionSchema() {
   return {
@@ -133,7 +133,9 @@ export function buildRecognitionSchema() {
             required: [
               'sleepType',
               'bedtime',
+              'bedtimeDate',
               'wakeTime',
+              'wakeDate',
               'nightSleepMinutes',
               'totalSleepMinutes',
               'napMinutes',
@@ -161,7 +163,9 @@ export function buildRecognitionSchema() {
             properties: {
               sleepType: { type: ['string', 'null'] },
               bedtime: { type: ['string', 'null'] },
+              bedtimeDate: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
               wakeTime: { type: ['string', 'null'] },
+              wakeDate: { type: ['string', 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
               nightSleepMinutes: { type: ['number', 'null'] },
               totalSleepMinutes: { type: ['number', 'null'] },
               napMinutes: { type: ['number', 'null'] },

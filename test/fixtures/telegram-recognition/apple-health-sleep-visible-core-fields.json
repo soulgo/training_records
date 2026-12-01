@@ -16,6 +16,8 @@
       "sleepType": "夜间睡眠",
       "bedtime": "23:15",
       "wakeTime": "06:45",
+      "bedtimeDate": null,
+      "wakeDate": null,
       "nightSleepMinutes": 450,
       "totalSleepMinutes": 450,
       "napMinutes": null,
