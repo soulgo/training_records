@@ -44,7 +44,8 @@ export function shouldUseDefaultFeishuPendingRecognitionStore(options = {}) {
     options.recognizeBatch ||
     options.readPendingRecognitionBatches ||
     options.appendPendingRecognitionBatch ||
-    options.markPendingRecognitionResolved
+    options.markPendingRecognitionResolved ||
+    options.markPendingRecognitionAbandoned
   );
 }
 

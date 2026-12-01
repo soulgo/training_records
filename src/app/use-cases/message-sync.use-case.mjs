@@ -37,6 +37,7 @@ import {
 } from './message-sync/image-processing.mjs';
 import {
   appendPendingRecognitionBatch as appendPendingRecognitionBatchToDatabase,
+  markPendingRecognitionAbandoned as markPendingRecognitionAbandonedInDatabase,
   markPendingRecognitionResolved as markPendingRecognitionResolvedInDatabase,
   readPendingRecognitionBatches as readPendingRecognitionBatchesFromDatabase,
   writeStartedRecognitionAiCallLog as writeStartedRecognitionAiCallLogToDatabase,
@@ -174,7 +175,8 @@ export async function runMessageSync(options = {}) {
       !options.repositoryDispatchEvent &&
       !options.readPendingRecognitionBatches &&
       !options.appendPendingRecognitionBatch &&
-      !options.markPendingRecognitionResolved);
+      !options.markPendingRecognitionResolved &&
+      !options.markPendingRecognitionAbandoned);
   const readPendingRecognitionBatches =
     options.readPendingRecognitionBatches ??
     (useDefaultPendingRecognitionStore
@@ -204,6 +206,11 @@ export async function runMessageSync(options = {}) {
             env: options.env ?? process.env,
             now,
           })
+      : async (input) => ({ status: 'skipped', reason: 'not_configured', batchId: input?.batchId }));
+  const markPendingRecognitionAbandoned =
+    options.markPendingRecognitionAbandoned ??
+    (useDefaultPendingRecognitionStore
+      ? (input) => markPendingRecognitionAbandonedInDatabase({ ...input, env: options.env ?? process.env, now })
       : async (input) => ({ status: 'skipped', reason: 'not_configured', batchId: input?.batchId }));
   const generateAnalysisReply =
     options.generateTrainingAnalysisReply ??
@@ -299,6 +306,7 @@ export async function runMessageSync(options = {}) {
       persistBatch,
       appendPendingRecognitionBatch,
       markPendingRecognitionResolved,
+      markPendingRecognitionAbandoned,
       backfillCoreSleep,
       sleepBackfillSourceChannel: options.sleepBackfillSourceChannel ?? `${sourceChannel}_sync`,
       now,

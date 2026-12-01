@@ -388,6 +388,9 @@ function normalizeSyncRetryState(batch) {
   if (batch.recognitionPendingStatus === 'resolved') {
     return 'resolved';
   }
+  if (batch.recognitionPendingStatus === 'abandoned') {
+    return 'abandoned';
+  }
   if (batch.persistenceStatus === 'fallback_markdown' || batch.persistenceStatus === 'pending_replay') {
     return 'pending_replay';
   }
@@ -409,6 +412,9 @@ function normalizeFailureDisposition(batch) {
     return batch.failureDisposition;
   }
   if (batch.persistenceStatus === 'abandoned') {
+    return 'manual_intervention';
+  }
+  if (batch.recognitionPendingStatus === 'abandoned') {
     return 'manual_intervention';
   }
   if (batch.recognitionPendingStatus === 'queued') {
@@ -580,6 +586,10 @@ function shouldNotifyBatch(batch) {
   }
 
   if (!Array.isArray(batch.messages) || batch.messages.length === 0) {
+    return false;
+  }
+
+  if (batch.recognitionPendingStatus === 'abandoned') {
     return false;
   }
 
