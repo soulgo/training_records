@@ -17,9 +17,9 @@ test('generateRecognitionPrompt includes all key constraints', async () => {
   const prompt = await generateRecognitionPrompt();
 
   assert.match(prompt, /^<!-- prompt-metadata /);
-  assert.equal(parsePromptMetadataHeader(prompt).version, '2026-08-03');
+  assert.equal(parsePromptMetadataHeader(prompt).version, '2026-12-01');
   assert.equal(parsePromptMetadataHeader(prompt).schemaName, 'telegram_training_image');
-  assert.equal(parsePromptMetadataHeader(prompt).schemaVersion, 'v4');
+  assert.equal(parsePromptMetadataHeader(prompt).schemaVersion, 'v5');
   assert.match(prompt, /只能输出符合 schema 的 JSON/);
   assert.match(prompt, /## 自适应提取规则/);
   assert.match(prompt, /`detectedApp`/);
