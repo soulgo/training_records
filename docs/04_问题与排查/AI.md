@@ -58,7 +58,7 @@
 3. 查 provider factory：`src/adapters/ai/ai-provider.factory.mjs:13-25`。
 4. 查识别请求：`src/app/use-cases/image-recognition.use-case.mjs:199`。
 5. 查 response format fallback：`src/app/use-cases/image-recognition.use-case.mjs:409`。
-6. 查 schema：`src/core/ai/telegram-recognition-schema.mjs`，当前版本应为 v4。
+6. 查 schema：`src/core/ai/telegram-recognition-schema.mjs`，当前版本应为 v5。
 7. 核对 `AI_SUPPORTS_VISION`、`AI_SUPPORTS_JSON_SCHEMA`、`AI_SUPPORTS_JSON_OBJECT`、`AI_SUPPORTS_TEXT_JSON`。
 8. 日志先出现 `primary AI recognition failed ... retrying with fallback provider`、随后出现 HTTP 404 时，核对 `TELEGRAM_RECOGNITION_FALLBACK_API_PROTOCOL` 是否匹配备用服务；当前主模型走 `responses`、备用 Kimi 走 `chat_completions`，必须显式设置覆盖变量。
 9. 回执或日志出现备用模型、`distributor`、无可用渠道时，先确认 `TELEGRAM_RECOGNITION_FALLBACK_MODEL`，再检查 `STANDBY_AI_API_KEY` / `STANDBY_AI_BASE_URL` 是否指向真正提供该模型的服务。新参数为空时才回退旧 fallback 参数，再为空才继承主连接。
