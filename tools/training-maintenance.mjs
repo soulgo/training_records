@@ -5,7 +5,10 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 
 import { resolveTrainingReadonlyConfig } from '../src/adapters/postgres/training-config.pg.mjs';
-import { readPendingRecognitionSummary as readPendingBatchesDefault } from '../src/db/training/pending-recognition.mjs';
+import {
+  discardPendingRecognitionBatches as discardPendingRecognitionBatchesDefault,
+  readPendingRecognitionSummary as readPendingBatchesDefault,
+} from '../src/db/training/pending-recognition.mjs';
 import { exportDerivedTrainingMarkdown as exportDerivedTrainingMarkdownDefault } from './export-training-markdown.mjs';
 import { syncTrainingCore as syncTrainingCoreDefault } from './sync-training-core.mjs';
 
@@ -39,6 +42,8 @@ export async function runTrainingMaintenance(options = {}) {
   const stderr = options.stderr ?? process.stderr;
   const syncTrainingCore = options.syncTrainingCore ?? syncTrainingCoreDefault;
   const readPendingBatches = options.readPendingBatches ?? readPendingBatchesDefault;
+  const discardPendingRecognitionBatches =
+    options.discardPendingRecognitionBatches ?? discardPendingRecognitionBatchesDefault;
   const readBatchAudit = options.readBatchAudit ?? readTrainingBatchAudit;
   const exportDerivedTrainingMarkdown =
     options.exportDerivedTrainingMarkdown ?? exportDerivedTrainingMarkdownDefault;
@@ -65,12 +70,18 @@ export async function runTrainingMaintenance(options = {}) {
       flags,
       exportDerivedTrainingMarkdown,
     });
+  } else if (command === 'pending-discard') {
+    payload = await runPendingDiscard({
+      argv: argv.slice(1),
+      env,
+      discardPendingRecognitionBatches,
+    });
   } else {
     payload = {
       status: 'failed',
       mode: command,
       error: `unknown maintenance command: ${command}`,
-      commands: ['inspect', 'sync', 'export'],
+      commands: ['inspect', 'sync', 'export', 'pending-discard'],
     };
   }
 
@@ -722,6 +733,15 @@ function addDate(days, value) {
 function normalizeDateString(value) {
   const match = String(value ?? '').match(/\b(\d{4}-\d{2}-\d{2})\b/u);
   return match?.[1] ?? null;
+}
+
+async function runPendingDiscard({ argv, env, discardPendingRecognitionBatches }) {
+  const batchSuffix = resolveValueFlag(argv, '--batch-suffix') ??
+    (argv[0] && !argv[0].startsWith('--') ? argv[0] : null);
+  const channelRaw = resolveValueFlag(argv, '--channel');
+  const sourceChannel = channelRaw && channelRaw !== 'all' ? channelRaw : undefined;
+  const dryRun = new Set(argv).has('--dry-run');
+  return discardPendingRecognitionBatches({ env, batchSuffix, sourceChannel, dryRun });
 }
 
 async function runSyncMaintenance({ rootDir, env, stderr, flags, syncTrainingCore }) {

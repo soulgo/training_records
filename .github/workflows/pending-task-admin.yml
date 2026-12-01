@@ -1,0 +1,95 @@
+name: Pending Task Admin
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Environment whose database to operate on
+        required: true
+        type: choice
+        default: main
+        options:
+          - main
+          - dev
+      channel:
+        description: Source channel filter
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - telegram
+          - feishu
+      batch_suffix:
+        description: Batch id suffix to match (for example 1791501876172)
+        required: true
+        type: string
+      dry_run:
+        description: Only list matching pending tasks, do not update
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Discard pending recognition batch
+        env:
+          TRAINING_DB_ENABLED: ${{ inputs.target == 'dev' && 'true' || vars.TRAINING_DB_ENABLED }}
+          TRAINING_DB_URL: ${{ inputs.target == 'dev' && secrets.DEV_TRAINING_DB_URL || secrets.TRAINING_DB_URL }}
+          TRAINING_DB_APP_NAME: pending-task-admin-${{ inputs.target }}
+        run: |
+          node tools/training-maintenance.mjs pending-discard \
+            --batch-suffix "${{ inputs.batch_suffix }}" \
+            --channel "${{ inputs.channel }}" \
+            ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Report Action Status
+        if: always()
+        continue-on-error: true
+        env:
+          GITHUB_ACTION_MONITOR_REPORT_URL: ${{ vars.GITHUB_ACTION_MONITOR_REPORT_URL }}
+          GITHUB_ACTION_MONITOR_REPORT_URL_DEV: ${{ vars.GITHUB_ACTION_MONITOR_REPORT_URL_DEV }}
+          GITHUB_ACTION_MONITOR_REPORT_URL_MAIN: ${{ vars.GITHUB_ACTION_MONITOR_REPORT_URL_MAIN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_ACTION_MONITOR_JOB_STATUS: ${{ job.status }}
+          TRAINING_DB_URL: ${{ github.ref_name == 'dev' && secrets.DEV_TRAINING_DB_URL || github.ref_name == 'main' && secrets.TRAINING_DB_URL || '' }}
+          TRAINING_DB_APP_NAME: ${{ github.ref_name == 'dev' && vars.DEV_TRAINING_DB_APP_NAME || github.ref_name == 'main' && vars.TRAINING_DB_APP_NAME || '' }}
+        run: |
+          report_url="${GITHUB_ACTION_MONITOR_REPORT_URL:-}"
+          if [ "${GITHUB_REF_NAME}" = "dev" ] && [ -n "${GITHUB_ACTION_MONITOR_REPORT_URL_DEV:-}" ]; then
+            report_url="${GITHUB_ACTION_MONITOR_REPORT_URL_DEV}"
+          elif [ "${GITHUB_REF_NAME}" = "main" ] && [ -n "${GITHUB_ACTION_MONITOR_REPORT_URL_MAIN:-}" ]; then
+            report_url="${GITHUB_ACTION_MONITOR_REPORT_URL_MAIN}"
+          elif [ "${GITHUB_REF_NAME}" != "dev" ] && [ "${GITHUB_REF_NAME}" != "main" ]; then
+            echo "Branch ${GITHUB_REF_NAME} is not monitored by the Action monitor; skipping."
+            exit 0
+          fi
+          if [ -n "${TRAINING_DB_URL:-}" ]; then
+            echo "Using local PostgreSQL Action monitor reporter."
+            node tools/report-github-action-status.mjs
+            exit 0
+          fi
+          if [ -z "${report_url:-}" ]; then
+            echo "GitHub Action monitor report URL is not configured and branch-scoped PostgreSQL URL is unavailable; skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "${report_url%/}/api/github/actions/report" \
+            -H "Content-Type: application/json" \
+            -d "{\"run_id\":\"${{ github.run_id }}\"}"

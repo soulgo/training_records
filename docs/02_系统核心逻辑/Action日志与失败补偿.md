@@ -58,6 +58,7 @@ workflow 根据被监控 run 的 `head_branch` 选择 `DEV_TRAINING_DB_URL` 或 
 - `.github/workflows/pending-replay.yml` 每 6 小时运行，也可手工触发；定时运行按 `dev/main × Telegram/飞书` 四个 matrix job 独立重放，手工运行可通过 `target` / `channel` 只选择一个环境或渠道，并使用独立 job concurrency group。
 - 历史任务的队列表字段、payload 字段与媒体证据冲突时，重放优先使用 `photo.source=feishu_image` 和 `feishu-*` 批次命名空间确定飞书来源；错误领取的任务先写入正确渠道队列并标记原任务 resolved，不会调用错误渠道的图片 API。
 - 本地 NDJSON pending 和双来源恢复路径已经删除。
+- 待重试任务最多重放 3 次（`MAX_PENDING_RECOGNITION_ATTEMPTS`）；同一批次第 3 次仍失败时直接标记为 `abandoned` 丢弃并停止回执，无法入库的历史批次（如缺可靠日期、AI 长期余额不足）不会再被每 6 小时无限重放并刷屏。人工清理可用 `node tools/training-maintenance.mjs pending-discard --batch-suffix <id> [--channel feishu] [--dry-run]`，或触发 `.github/workflows/pending-task-admin.yml`。
 
 ## Markdown backup 状态
 

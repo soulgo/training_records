@@ -7,7 +7,7 @@ import { getRecognitionPromptMetadata, stripPromptMetadataHeader } from '../../.
 import { createAiProvider } from '../../../adapters/ai/ai-provider.factory.mjs';
 import { processRecognitionImage } from '../../../adapters/image/sharp-image-processor.mjs';
 import { createOpenAiCompatibleOcrService } from '../../../adapters/ocr/openai-compatible-ocr.adapter.mjs';
-import { shouldQueueRecognitionFailure } from '../../../db/training/pending-recognition.mjs';
+import { MAX_PENDING_RECOGNITION_ATTEMPTS, shouldQueueRecognitionFailure } from '../../../db/training/pending-recognition.mjs';
 import {
   classifyFailureCategory,
   hasPartialRecognitionFailure,
@@ -618,6 +618,7 @@ export async function replayPendingRecognitionBatches({
   persistBatch,
   appendPendingRecognitionBatch,
   markPendingRecognitionResolved,
+  markPendingRecognitionAbandoned,
   backfillCoreSleep,
   sleepBackfillSourceChannel,
   now,
@@ -758,14 +759,24 @@ export async function replayPendingRecognitionBatches({
           recognitionPendingStatus: resolvedResult.status,
         });
       } else {
-        await queueRecognitionFailureIfNeeded({
-          batch: persistedBatch,
-          appendPendingRecognitionBatch,
-          now,
-          immediateRetry: false,
-          nextRetryAt: new Date(now.getTime() + 10 * 60 * 1000),
-        });
-        batches.push(persistedBatch);
+        const attemptedCount = Number(entry.attemptCount ?? 0) + 1;
+        if (attemptedCount >= MAX_PENDING_RECOGNITION_ATTEMPTS) {
+          await markPendingRecognitionAbandoned({
+            batchId: batch.batchId,
+            sourceChannel: persistedBatch.sourceChannel ?? sourceChannel,
+          });
+          batches.push({ ...persistedBatch, pendingReplay: true, recognitionPendingStatus: 'abandoned' });
+        } else {
+          await queueRecognitionFailureIfNeeded({
+            batch: persistedBatch,
+            appendPendingRecognitionBatch,
+            now,
+            immediateRetry: false,
+            nextRetryAt: new Date(now.getTime() + 10 * 60 * 1000),
+            force: true,
+          });
+          batches.push(persistedBatch);
+        }
       }
       continue;
     }
@@ -896,8 +907,9 @@ export async function queueRecognitionFailureIfNeeded({
   now,
   immediateRetry = true,
   nextRetryAt,
+  force = false,
 }) {
-  if (!shouldQueueRecognitionFailure(batch)) {
+  if (!force && !shouldQueueRecognitionFailure(batch)) {
     return batch;
   }
 

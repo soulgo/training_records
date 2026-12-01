@@ -7,7 +7,8 @@ import { resolveTrainingCoreConfig, resolveTrainingReadonlyConfig } from '../../
 
 const { Client } = pg;
 const DEFAULT_RETRY_DELAY_MINUTES = 10;
-const DEFAULT_RETRY_LIMIT = 25;
+export const MAX_PENDING_RECOGNITION_ATTEMPTS = 3;
+const DEFAULT_RETRY_LIMIT = MAX_PENDING_RECOGNITION_ATTEMPTS;
 const DEFAULT_CLAIM_MINUTES = 10;
 
 export async function readPendingRecognitionBatches(options = {}) {
@@ -295,6 +296,57 @@ export async function markPendingRecognitionResolved(options = {}) {
       [options.batchId, now.toISOString(), options.sourceChannel ?? null],
     );
     return { status: 'resolved', batchId: options.batchId };
+  } finally {
+    await client.end();
+  }
+}
+
+export async function markPendingRecognitionAbandoned(options = {}) {
+  const config = resolveTrainingCoreConfig(options.env);
+  if (!config.enabled || !config.url) {
+    return { status: 'skipped', reason: !config.enabled ? 'disabled' : 'missing_url' };
+  }
+  if (!options.batchId) {
+    throw new Error('batchId is required to abandon pending recognition batch');
+  }
+  const client = createTrainingClient(config, options.createClient);
+  const now = options.now ?? new Date();
+  try {
+    await client.connect();
+    await client.query(
+      `update ingest.pending_task set status = 'abandoned', resolved_at = $2, updated_at = $2 where batch_id = $1 and ($3::text is null or source_channel = $3) and status = 'pending'`,
+      [options.batchId, now.toISOString(), options.sourceChannel ?? null],
+    );
+    return { status: 'abandoned', batchId: options.batchId };
+  } finally {
+    await client.end();
+  }
+}
+
+export async function discardPendingRecognitionBatches(options = {}) {
+  const config = resolveTrainingCoreConfig(options.env);
+  if (!config.enabled) return { status: 'skipped', reason: 'disabled' };
+  if (!config.url) return { status: 'skipped', reason: 'missing_url' };
+  const batchSuffix = String(options.batchSuffix ?? '').trim();
+  if (!batchSuffix) throw new Error('batchSuffix is required to discard pending recognition batches');
+  const sourceChannel = options.sourceChannel ? normalizeSourceChannel(options.sourceChannel) : null;
+  const client = createTrainingClient(config, options.createClient);
+  const now = options.now ?? new Date();
+  const dryRun = options.dryRun === true;
+  try {
+    await client.connect();
+    if (dryRun) {
+      const result = await client.query(
+        `select batch_id, source_channel, attempt_count, next_retry_at from ingest.pending_task where status = 'pending' and batch_id like $1 and ($2::text is null or source_channel = $2) order by created_at asc`,
+        [`%${'${batchSuffix}'}`, sourceChannel],
+      );
+      return { status: 'dry_run', matched: result.rowCount, batches: result.rows.map((row) => ({ batchId: row.batch_id, sourceChannel: row.source_channel, attemptCount: Number(row.attempt_count ?? 0), nextRetryAt: row.next_retry_at ?? null })) };
+    }
+    const result = await client.query(
+      `update ingest.pending_task set status = 'abandoned', resolved_at = $2, updated_at = $2 where status = 'pending' and batch_id like $1 and ($3::text is null or source_channel = $3) returning batch_id, source_channel, attempt_count`,
+      [`%${'${batchSuffix}'}`, now.toISOString(), sourceChannel],
+    );
+    return { status: 'discarded', count: result.rowCount, batches: result.rows.map((row) => ({ batchId: row.batch_id, sourceChannel: row.source_channel, attemptCount: Number(row.attempt_count ?? 0) })) };
   } finally {
     await client.end();
   }
